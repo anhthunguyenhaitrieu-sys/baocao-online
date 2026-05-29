@@ -2,155 +2,167 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# 1. Cấu hình giao diện Dark Mode toàn trang
+# ==========================================
+# 1. CẤU HÌNH GIAO DIỆN & FONT CHỮ LEXEND
+# ==========================================
 st.set_page_config(
-    page_title="Dashboard Báo Cáo Trực Tuyến",
+    page_title="HỆ THỐNG BÁO CÁO TỰ ĐỘNG",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
-# Tùy chỉnh CSS tạo hộp chỉ số (KPI) nền tối sang trọng
+# Nhúng Font chữ Lexend và tùy chỉnh CSS giao diện trẻ trung, nổi bật
 st.markdown("""
     <style>
-    .stApp { background-color: #0d1117; color: #eceff4; }
+    @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700&display=swap');
+    
+    * {
+        font-family: 'Lexend', sans-serif !important;
+    }
+    
+    /* Giao diện sáng sủa, trẻ trung */
+    .stApp {
+        background-color: #f8f9fa;
+        color: #212529;
+    }
+    
+    /* Tùy chỉnh các hộp chỉ số (KPI Cards) */
     div[data-testid="stMetric"] {
-        background-color: #161b22;
-        padding: 15px;
-        border-radius: 8px;
-        border: 1px solid #30363d;
+        background-color: #ffffff;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        border-left: 5px solid #4361ee;
+    }
+    
+    /* Định dạng tiêu đề */
+    .main-title {
+        color: #4361ee;
+        font-weight: 700;
+        font-size: 32px;
+        text-transform: uppercase;
+    }
+    .sub-title {
+        color: #6c757d;
+        font-size: 16px;
+        font-style: italic;
+        font-weight: bold;
+    }
+    .section-title {
+        color: #1e293b;
+        font-weight: 700;
+        text-transform: uppercase;
+        border-left: 4px solid #3f37c9;
+        padding-left: 10px;
+        margin-top: 20px;
+        margin-bottom: 15px;
     }
     </style>
 """, unsafe_allow_html=True)
 
-# 2. Hàm đọc dữ liệu an toàn
+# ==========================================
+# 2. CHỨC NĂNG ĐĂNG NHẬP BẢO MẬT
+# ==========================================
+if 'logged_in' not in st.session_state:
+    st.session_state['logged_in'] = False
+
+def login_page():
+    st.markdown("<div style='text-align: center; margin-top: 50px;'><h2 class='main-title'>🔐 ĐĂNG NHẬP HỆ THỐNG</h2></div>", unsafe_allow_html=True)
+    
+    col_login, _ = st.columns([1, 1])
+    with col_login:
+        with st.form("login_form"):
+            email = st.text_input("Tài khoản Email:", placeholder="Nhập email của bạn...")
+            password = st.text_input("Mật khẩu:", type="password", placeholder="Nhập mật khẩu...")
+            submit_button = st.form_submit_button("ĐĂNG NHẬP")
+            
+            if submit_button:
+                if email == "anhthunguyen.haitrieu@gmail.com" and password == "123456":
+                    st.session_state['logged_in'] = True
+                    st.success("Đăng nhập thành công! Vui lòng đợi trong giây lát...")
+                    st.rerun()
+                else:
+                    st.error("❌ Sai tài khoản hoặc mật khẩu. Vui lòng kiểm tra lại!")
+
+# Nếu chưa đăng nhập thành công thì chặn lại tại đây
+if not st.session_state['logged_in']:
+    login_page()
+    st.stop()
+
+# ==========================================
+# 3. ĐỌC VÀ CHUẨN HÓA DỮ LIỆU TỪ FILE CSV
+# ==========================================
 @st.cache_data
 def load_data():
-    # Đọc đúng tên file bạn đã upload
+    # Đọc chính xác file CSV không dấu của bạn
     df = pd.read_csv("Demo 6 - Sheet1.csv")
+    df.columns = df.columns.str.strip()  # Xóa khoảng trắng thừa ở tên cột
     
-    # Chuẩn hóa tên cột (Xóa khoảng trắng thừa nếu có)
-    df.columns = df.columns.str.strip()
-    
-    # Xử lý cột thời gian 'Thời điểm' để trích xuất Giờ
-    if 'Thời điểm' in df.columns:
-        df['Thời điểm'] = pd.to_datetime(df['Thời điểm'], errors='coerce')
-        df['Giờ'] = df['Thời điểm'].dt.strftime('%H:00')
+    # Xử lý cột thời gian 'Thoi diem'
+    if 'Thoi diem' in df.columns:
+        df['Thoi diem'] = pd.to_datetime(df['Thoi diem'], errors='coerce')
+        df['Gio'] = df['Thoi diem'].dt.strftime('%H:00')
     else:
-        df['Giờ'] = '00:00'
+        df['Gio'] = '00:00'
         
     return df
 
-# Khởi chạy đọc dữ liệu
 try:
     df = load_data()
 except Exception as e:
-    st.error("Không tìm thấy file 'Demo 6 - Sheet1.csv'. Bạn hãy kiểm tra lại xem đã up đúng tên file lên GitHub chưa nhé!")
+    st.error("Không tìm thấy file 'Demo 6 - Sheet1.csv'. Vui lòng kiểm tra lại file trên GitHub!")
     st.stop()
 
-# --- TIÊU ĐỀ CHÍNH ---
-st.title("📊 Hệ Thống Báo Cáo Dữ Liệu")
-st.caption("Nhật ký phân tích dữ liệu tự động dựa trên file Demo 6")
+# ==========================================
+# 4. GIAO DIỆN CHÍNH (SAU KHI ĐĂNG NHẬP)
+# ==========================================
+
+# Nút Đăng xuất ở góc phải ngoài cùng
+col_header, col_logout = st.columns([9, 1])
+with col_logout:
+    if st.button("Đăng xuất"):
+        st.session_state['logged_in'] = False
+        st.rerun()
+
+with col_header:
+    st.markdown("<h1 class='main-title'>📊 HỆ THỐNG BÁO CÁO TRỰC TUYẾN</h1>", unsafe_allow_html=True)
+    st.markdown("<p class='sub-title'>***Nhật ký phân tích tự động dữ liệu luồng chiến dịch***</p>", unsafe_allow_html=True)
+
 st.write("---")
 
-# 3. TÍNH TOÁN CÁC CHỈ SỐ (KPIs) DỰA TRÊN FILE CỦA BẠN
+# --- TÍNH TOÁN CÁC CHỈ SỐ (KPIs) ---
 tong_tin = len(df)
 
-# Đếm số tin thành công (Success)
-if 'Trạng thái' in df.columns:
-    gui_thanh_cong = len(df[df['Trạng thái'].str.strip().str.upper() == 'SUCCESS'])
+# Tính số lượng thành công dựa trên cột 'Trang thai' (SUCCESS)
+if 'Trang thai' in df.columns:
+    gui_thanh_cong = len(df[df['Trang thai'].astype(str).str.strip().str.upper() == 'SUCCESS'])
 else:
     gui_thanh_cong = tong_tin
-    
+
 ty_le_tc = (gui_thanh_cong / tong_tin * 100) if tong_tin > 0 else 0
 
-# Tổng số User nhận (Tính các User duy nhất)
-tong_user = df['User nhận'].nunique() if 'User nhận' in df.columns else 0
+# Tính số lượng user duy nhất từ cột 'User nhan'
+tong_user = df['User nhan'].nunique() if 'User nhan' in df.columns else 0
 
-# Kênh xuất hiện nhiều nhất
-kenh_chinh = df['Kênh'].mode()[0] if 'Kênh' in df.columns else "Chưa rõ"
+# Tính kênh tương tác chính từ cột 'Kenh'
+kenh_chinh = df['Kenh'].mode()[0] if 'Kenh' in df.columns and not df['Kenh'].empty else "N/A"
 
-# --- HIỂN THỊ 4 THÈ CHỈ SỐ Ở TRÊN CÙNG ---
+# --- HIỂN THỊ CÁC THẺ CHỈ SỐ ---
 col1, col2, col3, col4 = st.columns(4)
 with col1:
-    st.metric(label="📊 TỔNG SỐ TIN", value=f"{tong_tin:,} tin")
+    st.metric(label="📊 TỔNG SỐ TIN ĐÃ PHÁT", value=f"{tong_tin:,} tin")
 with col2:
     st.metric(label="✅ GỬI THÀNH CÔNG", value=f"{gui_thanh_cong:,} tin", delta=f"{ty_le_tc:.1f}% Tỷ lệ")
 with col3:
-    st.metric(label="👥 SỐ USER NHẬN (UNIQUE)", value=f"{tong_user:,} người")
+    st.metric(label="👥 TỔNG SỐ USER NHẬN", value=f"{tong_user:,} người")
 with col4:
-    st.metric(label="📱 KÊNH TƯƠNG TÁC CHÍNH", value=str(kenh_chinh).upper())
+    st.metric(label="📱 KÊNH CHÍNH SỬ DỤNG", value=str(kenh_chinh).upper())
 
 st.write("")
 
-# 4. THANH TÌM KIẾM DỮ LIỆU
-search_query = st.text_input("🔍 Nhập từ khóa để tìm kiếm (Email, bộ phận, nội dung...):", "")
+# --- THANH TÌM KIẾM DỮ LIỆU ---
+search_query = st.text_input("🔍 **NHẬP TỪ KHÓA ĐỂ TÌM KIẾM NHANH (User, bộ phận, nội dung...):**", "")
 
 if search_query:
-    # Lọc toàn bộ bảng nếu có chứa từ khóa tìm kiếm
     mask = df.astype(str).apply(lambda x: x.str.contains(search_query, case=False)).any(axis=1)
-    df_filtered = df[mask]
-else:
     df_filtered = df
-
-# 5. HIỂN THỊ BẢNG DỮ LIỆU CHI TIẾT
-st.subheader("📋 Danh sách chi tiết dữ liệu")
-# Chỉ hiển thị các cột có mặt trong file của bạn
-hien_thi_cols = [c for c in ['Thời điểm', 'User nhận', 'Bộ phận', 'Kênh', 'Trạng thái', 'Nội dung'] if c in df_filtered.columns]
-st.dataframe(
-    df_filtered[hien_thi_cols], 
-    use_container_width=True,
-    hide_index=True
-)
-
-st.write("---")
-
-# 6. KHU VỰC BIỂU ĐỒ (DƯỚI CÙNG)
-col_chart1, col_chart2 = st.columns([2, 1])
-
-with col_chart1:
-    st.subheader("📈 Tần suất gửi tin theo thời gian (Giờ)")
-    if 'Giờ' in df_filtered.columns and not df_filtered.empty:
-        df_timeline = df_filtered.groupby('Giờ').size().reset_index(name='Số lượng')
-        df_timeline = df_timeline.sort_values('Giờ')
-        
-        fig1 = px.line(
-            df_timeline, x='Giờ', y='Số lượng',
-            markers=True,
-            template="plotly_dark"
-        )
-        # Đổi màu đường thành màu xanh neon giống ảnh mẫu
-        fig1.update_traces(line_color='#00b4d8', marker=dict(size=8, color='#00f5d4'))
-        fig1.update_layout(
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-            xaxis_title="Thời gian (Giờ trong ngày)",
-            yaxis_title="Số lượng tin"
-        )
-        st.plotly_chart(fig1, use_container_width=True)
-    else:
-        st.info("Chưa có dữ liệu thời gian để vẽ biểu đồ.")
-
-with col_chart2:
-    st.subheader("🏆 Top bộ phận nhận tin nhiều nhất")
-    if 'Bộ phận' in df_filtered.columns and not df_filtered.empty:
-        df_dept = df_filtered['Bộ phận'].value_counts().reset_index()
-        df_dept.columns = ['Bộ phận', 'Số lượng']
-        # Lấy top 5 và đảo ngược để thanh dài nhất nằm lên trên cùng của biểu đồ ngang
-        df_dept = df_dept.head(5).sort_values('Số lượng', ascending=True)
-        
-        fig2 = px.bar(
-            df_dept, x='Số lượng', y='Bộ phận',
-            orientation='h',
-            template="plotly_dark"
-        )
-        # Đổi màu cột thành màu xanh lá lá/teal mát mắt giống ảnh mẫu
-        fig2.update_traces(marker_color='#00fa9a')
-        fig2.update_layout(
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-            xaxis_title="Số lượng",
-            yaxis_title="Bộ phận"
-        )
-        st.plotly_chart(fig2, use_container_width=True)
-    else:
-        st.info("Chưa có dữ liệu Bộ phận để vẽ biểu đồ.")
